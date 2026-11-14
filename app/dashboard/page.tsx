@@ -71,6 +71,19 @@ export default function Dashboard() {
   const { language, t } = useLanguage();
   const [summary, setSummary] = useState<DashboardSummary>(defaultSummary);
   const [accountRole, setAccountRole] = useState<AccountRole | null>(null);
+  const [studentClass, setStudentClass] = useState('');
+  const [welcomeName, setWelcomeName] = useState('');
+  const [today, setToday] = useState('');
+
+  useEffect(() => {
+    const locale = language === 'fr' ? 'fr-FR' : 'en-US';
+    setToday(new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(new Date()));
+  }, [language]);
 
   useEffect(() => {
     let isMounted = true;
@@ -78,6 +91,10 @@ export default function Dashboard() {
     getCurrentAccount().then((account) => {
       if (isMounted) {
         setAccountRole(account?.role ?? null);
+        setWelcomeName(account?.fullName.trim().split(/\s+/)[0] ?? '');
+        if (account?.role === 'student') {
+          setStudentClass(account.className ?? '');
+        }
       }
     });
 
@@ -102,46 +119,72 @@ export default function Dashboard() {
     { label: 'Timetable', href: '/dashboard/timetable', icon: Calendar, count: summary.counts.timetable },
     { label: 'Announcements', href: '/dashboard/announcements', icon: Megaphone, count: summary.counts.announcements },
   ];
-  const visibleQuickLinks = accountRole === 'admin' || accountRole === 'staff'
+  const visibleQuickLinks = accountRole === 'admin'
     ? quickLinks
-    : quickLinks.filter((link) => link.href !== '/dashboard/staff');
+    : accountRole === 'staff'
+      ? quickLinks.filter((link) => link.href === '/dashboard/staff')
+      : accountRole === 'student'
+        ? quickLinks.filter((link) => link.href === '/dashboard/students')
+        : [];
 
   const extraStats = [
     { label: 'Classrooms', value: summary.counts.classrooms, icon: DoorOpen },
     { label: 'Exams', value: summary.counts.exams, icon: FileText },
     { label: 'Accounts', value: summary.counts.accounts, icon: Users },
     { label: 'Pending approvals', value: summary.counts.pendingAccounts, icon: UserCheck },
-  ];
+  ].filter((stat) => accountRole === 'admin' || accountRole === 'staff'
+    ? stat.label !== 'Pending approvals' || accountRole === 'admin'
+    : false);
 
   return (
-    <div className="p-8 max-w-6xl">
-      <div className="mb-12">
-        <h1 className="text-4xl font-bold text-foreground mb-2">{t('Welcome to INT App')}</h1>
-        <p className="text-muted-foreground text-lg">{t('Manage your academic institution efficiently')}</p>
-      </div>
+    <div className="p-page max-w-6xl">
+      <Card className="mb-8 overflow-hidden border border-border bg-card p-[var(--space-card)] shadow-portal sm:p-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">{t('INT Academic')}</p>
+            <h1 className="mb-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              {t('Welcome back')}, {welcomeName || t('there')}
+            </h1>
+            <p className="text-sm text-muted-foreground sm:text-base">
+              {accountRole === 'student' && studentClass
+                ? `${t('Your section')}: ${studentClass}`
+                : t('Your academic dashboard at a glance')}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 rounded-xl border border-border bg-secondary/60 px-4 py-3">
+            <Calendar className="h-5 w-5 text-primary" />
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{t('Today')}</p>
+              <p className="text-sm font-semibold text-foreground">{today}</p>
+            </div>
+          </div>
+        </div>
+      </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {visibleQuickLinks.map((link) => {
-          const Icon = link.icon;
+      {visibleQuickLinks.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          {visibleQuickLinks.map((link) => {
+            const Icon = link.icon;
 
-          return (
-            <Link key={link.href} href={link.href}>
-              <Card className="p-6 bg-card border border-border hover:border-primary hover:shadow-md transition-all cursor-pointer h-full">
-                <div className="flex flex-col items-start gap-4">
-                  <div className="p-3 rounded-lg bg-primary text-primary-foreground">
-                    <Icon className="w-5 h-5" />
+            return (
+              <Link key={link.href} href={link.href}>
+                <Card className="h-full cursor-pointer border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+                  <div className="flex flex-col items-start gap-4">
+                    <div className="rounded-xl bg-primary/10 p-3 text-primary">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-foreground">{t(link.label)}</p>
+                      <p className="text-3xl font-bold text-primary mt-2">{link.count}</p>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-primary mt-auto ml-auto" />
                   </div>
-                  <div>
-                    <p className="font-semibold text-foreground">{t(link.label)}</p>
-                    <p className="text-3xl font-bold text-primary mt-2">{link.count}</p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-primary mt-auto ml-auto" />
-                </div>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-12">
         {extraStats.map((stat) => {
@@ -191,7 +234,7 @@ export default function Dashboard() {
         </div>
       </Card>
 
-      <div className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {accountRole === 'admin' && <div className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="bg-card border border-border p-6 rounded-xl">
           <h2 className="text-lg font-bold text-foreground mb-6">{t('Recent Activity')}</h2>
           {summary.recentActivity.length > 0 ? (
@@ -247,13 +290,35 @@ export default function Dashboard() {
                 <Megaphone className="w-6 h-6 text-primary" />
               </div>
               <p className="text-muted-foreground">{t('No announcements yet')}</p>
-              <Button asChild className="mt-4 bg-primary hover:bg-primary/90 text-primary-foreground">
+              {(accountRole === 'admin' || accountRole === 'staff') && <Button asChild className="mt-4 bg-primary hover:bg-primary/90 text-primary-foreground">
                 <Link href="/dashboard/announcements">{t('Create Announcement')}</Link>
-              </Button>
+              </Button>}
             </div>
           )}
         </Card>
-      </div>
+      </div>}
+      {accountRole === 'student' && <div className="mt-8">
+        <Card className="bg-card border border-border p-6 rounded-xl">
+          <h2 className="text-lg font-bold text-foreground mb-6">{t('Latest Announcements')}</h2>
+          {summary.latestAnnouncements.length > 0 ? (
+            <div className="space-y-3">
+              {summary.latestAnnouncements.map((announcement) => (
+                <div key={announcement.id ?? announcement.title} className="rounded-lg border border-border p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-semibold text-foreground">{announcement.title}</h3>
+                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{announcement.priority}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{announcement.content}</p>
+                  <p className="text-xs text-muted-foreground mt-3">{announcement.date}</p>
+                </div>
+              ))}
+            </div>
+          ) : <p className="text-muted-foreground">{t('No announcements yet')}</p>}
+          <Button asChild variant="outline" className="mt-4">
+            <Link href="/dashboard/announcements">{t('View all announcements')}</Link>
+          </Button>
+        </Card>
+      </div>}
     </div>
   );
 }

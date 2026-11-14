@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,11 +27,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Search, Plus, MoreHorizontal, Edit2, Trash2 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Search, Plus, MoreHorizontal, Edit2, Trash2, MessageCircle, BriefcaseBusiness } from 'lucide-react';
 import { deleteResource, fetchResource, saveResource } from '@/lib/dashboard-client';
-import { classSections, getDiplomaLevel, type DiplomaLevel } from '@/lib/class-sections';
+import { classSectionOptions, classSections, getDiplomaLevel } from '@/lib/class-sections';
 import { useLanguage } from '@/lib/language-context';
 import { useRoleAccess } from '@/lib/use-role-access';
+import { getCurrentAccount } from '@/lib/local-auth';
 
 type Student = {
   id?: number;
@@ -44,16 +55,26 @@ const emptyStudent: Student = { name: '', email: '', class: '', enrollment: '' }
 
 export default function StudentsPage() {
   const { t } = useLanguage();
-  const { canManage } = useRoleAccess();
+  const { canManage, role } = useRoleAccess();
   const [students, setStudents] = useState<Student[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedLevel, setSelectedLevel] = useState<DiplomaLevel | 'All'>('All');
+  const [selectedSection, setSelectedSection] = useState('All');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Student>(emptyStudent);
+  const [assignedClass, setAssignedClass] = useState('');
 
   const loadStudents = async () => {
-    setStudents(await fetchResource<Student>('students'));
+    const [nextStudents, account] = await Promise.all([
+      fetchResource<Student>('students'),
+      getCurrentAccount(),
+    ]);
+    const isAdmin = account?.role === 'admin';
+    const className = account?.className ?? '';
+    setAssignedClass(isAdmin ? '' : className);
+    setStudents(!isAdmin
+      ? nextStudents.filter((student) => student.class === className)
+      : nextStudents);
   };
 
   useEffect(() => {
@@ -67,7 +88,9 @@ export default function StudentsPage() {
       student.class.toLowerCase().includes(searchTerm.toLowerCase()),
   );
   const sectionFilteredStudents = filteredStudents.filter((student) =>
-    selectedLevel === 'All' || getDiplomaLevel(student.class) === selectedLevel,
+    selectedSection === 'All' ||
+    student.class === selectedSection ||
+    getDiplomaLevel(student.class) === selectedSection,
   );
 
   const handleSaveStudent = async (event: React.FormEvent) => {
@@ -100,8 +123,17 @@ export default function StudentsPage() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground mb-2">{t(canManage ? 'Students Management' : 'Students')}</h1>
-          <p className="text-muted-foreground">{t(canManage ? 'Manage student records and enrollment' : 'Browse students by program')}</p>
+          <p className="text-muted-foreground">
+            {canManage
+              ? t('Manage student records and enrollment')
+              : assignedClass
+                ? `${t('Your assigned class')}: ${assignedClass}`
+                : t('Browse students in your assigned class')}
+          </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" className="gap-2 rounded-xl"><Link href="/dashboard/chat"><MessageCircle className="h-4 w-4" />{t('Group chat')}</Link></Button>
+        <Button asChild variant="outline" className="gap-2 rounded-xl"><Link href="/dashboard/internships"><BriefcaseBusiness className="h-4 w-4" />{t('Stage')}</Link></Button>
         {canManage && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button onClick={handleReset} className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground">
@@ -151,15 +183,14 @@ export default function StudentsPage() {
                     className="w-full px-3 py-2 rounded-lg bg-background text-foreground border border-border"
                   >
                     <option value="">{t('Select Class')}</option>
-                    {formData.class && getDiplomaLevel(formData.class) === null && (
+                    {formData.class && !classSectionOptions.includes(formData.class) && (
                       <option value={formData.class}>{formData.class}</option>
                     )}
-                    {classSections.map(({ level, programs }) => (
+                    {classSections.map(({ level }) => (
                       <optgroup key={level} label={level}>
-                        {programs.map((program) => {
-                          const className = `${level} ${program}`;
-                          return <option key={className} value={className}>{className}</option>;
-                        })}
+                        {classSectionOptions.filter((option) => getDiplomaLevel(option) === level).map((className) => (
+                          <option key={className} value={className}>{className}</option>
+                        ))}
                       </optgroup>
                     ))}
                   </select>
@@ -196,21 +227,33 @@ export default function StudentsPage() {
             </form>
           </DialogContent>
         </Dialog>}
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {(['All', ...classSections.map(({ level }) => level)] as const).map((level) => (
-          <Button
-            key={level}
-            type="button"
-            variant={selectedLevel === level ? 'default' : 'outline'}
-            onClick={() => setSelectedLevel(level)}
-            className={selectedLevel === level ? '' : 'text-foreground border-border'}
-          >
-            {level === 'All' ? t('All Classes') : level}
-          </Button>
-        ))}
-      </div>
+      {role === 'admin' && <Card className="bg-card border border-border p-4 mb-6">
+        <div className="mb-2 text-sm font-medium text-foreground">{t('Filter by section or class')}</div>
+        <Select value={selectedSection} onValueChange={setSelectedSection}>
+          <SelectTrigger className="w-full max-w-2xl bg-background text-foreground">
+            <SelectValue placeholder={t('Select a section or class')} />
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            <SelectGroup>
+              <SelectItem value="All">{t('All Classes')}</SelectItem>
+            </SelectGroup>
+            {classSections.map(({ level }) => (
+              <SelectGroup key={level}>
+                <SelectLabel>{level}</SelectLabel>
+                <SelectItem value={level}>{t(`All ${level} classes`)}</SelectItem>
+                {classSectionOptions
+                  .filter((className) => getDiplomaLevel(className) === level)
+                  .map((className) => (
+                    <SelectItem key={className} value={className}>{className}</SelectItem>
+                  ))}
+              </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+      </Card>}
 
       <Card className="bg-card border border-border p-4 mb-6">
         <div className="relative">

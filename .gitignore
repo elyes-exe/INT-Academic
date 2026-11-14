@@ -10,6 +10,9 @@
 
 # Local accounts and developer tools
 data/accounts.json
+data/auth-session-secret
+int_app.sql
+uploads/avatars/
 tools/composer.phar
 
 # v0 sandbox internal files
@@ -36,3 +39,6 @@ symfony-app/var/
 
 # Common ignores
 .DS_Store
+
+.vercel
+.env*

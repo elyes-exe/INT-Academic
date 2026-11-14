@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { createSupabaseClient } from '@/lib/supabase';
 import { useLanguage } from '@/lib/language-context';
+import { cn } from '@/lib/utils';
 
 type GoogleSignInButtonProps = {
   label?: string;
+  appearance?: 'default' | 'glass';
 };
 
 function GoogleMark() {
@@ -34,7 +36,7 @@ function getUserMessage(error: unknown) {
   return message || 'Unable to start Google sign-in.';
 }
 
-export function GoogleSignInButton({ label = 'Continue with Google' }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({ label = 'Continue with Google', appearance = 'default' }: GoogleSignInButtonProps) {
   const { t } = useLanguage();
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -64,15 +66,20 @@ export function GoogleSignInButton({ label = 'Continue with Google' }: GoogleSig
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3" aria-hidden="true">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">{t('or')}</span>
-        <div className="h-px flex-1 bg-border" />
+        <div className={cn('h-px flex-1', appearance === 'glass' ? 'bg-white/20' : 'bg-border')} />
+        <span className={cn('text-xs', appearance === 'glass' ? 'text-white/65' : 'text-muted-foreground')}>{t('or')}</span>
+        <div className={cn('h-px flex-1', appearance === 'glass' ? 'bg-white/20' : 'bg-border')} />
       </div>
 
       <Button
         type="button"
         variant="outline"
-        className="w-full bg-background text-foreground"
+        className={cn(
+          'w-full',
+          appearance === 'glass'
+            ? 'border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white'
+            : 'bg-background text-foreground',
+        )}
         onClick={handleGoogleSignIn}
         disabled={isLoading}
       >

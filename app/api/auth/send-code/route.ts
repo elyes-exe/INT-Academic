@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createVerificationCode, VerificationPurpose } from '@/lib/server-verification-codes';
+import { createVerificationCode, type VerificationPurpose } from '@/lib/server-verification-codes';
 import { sendEmail } from '@/lib/server-email';
 
 function isValidPurpose(purpose: unknown): purpose is VerificationPurpose {
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { verificationId, code } = createVerificationCode(email, purpose);
+    const { verificationId, code } = await createVerificationCode(email, purpose);
     const content = emailBody(purpose, code, fullName);
     const result = await sendEmail({
       to: email,

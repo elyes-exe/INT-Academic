@@ -10,6 +10,7 @@ import type { Account } from '@/lib/auth-types';
 import { setCurrentAccount } from '@/lib/local-auth';
 import { createSupabaseClient } from '@/lib/supabase';
 import { useLanguage } from '@/lib/language-context';
+import { SignInWelcome } from '@/components/sign-in-welcome';
 
 type GoogleAccountResponse = {
   account?: Account;
@@ -21,6 +22,7 @@ export default function GoogleCallbackPage() {
   const router = useRouter();
   const started = useRef(false);
   const [error, setError] = useState('');
+  const [welcomeAccount, setWelcomeAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     if (started.current) {
@@ -56,7 +58,11 @@ export default function GoogleCallbackPage() {
         }
 
         setCurrentAccount(result.account);
-        router.replace(result.account.status === 'verified' ? '/dashboard' : '/auth/pending');
+        if (result.account.status === 'verified') {
+          setWelcomeAccount(result.account);
+        } else {
+          router.replace('/auth/pending');
+        }
       } catch (callbackError) {
         if (isMounted) {
           setError(
@@ -74,6 +80,10 @@ export default function GoogleCallbackPage() {
       isMounted = false;
     };
   }, [router]);
+
+  if (welcomeAccount) {
+    return <SignInWelcome account={welcomeAccount} />;
+  }
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">

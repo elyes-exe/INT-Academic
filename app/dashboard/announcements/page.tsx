@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Plus, MoreHorizontal, Trash2, Calendar } from 'lucide-react';
+import { Plus, MoreHorizontal, Trash2, Calendar, Paperclip, Download } from 'lucide-react';
 import { deleteResource, fetchResource, saveResource } from '@/lib/dashboard-client';
 import { useLanguage } from '@/lib/language-context';
 import { useRoleAccess } from '@/lib/use-role-access';
@@ -32,6 +32,8 @@ type Announcement = {
   target: string;
   priority: string;
   date: string;
+  attachmentUrl?: string | null;
+  attachmentName?: string | null;
 };
 
 const emptyAnnouncement: Announcement = {
@@ -52,6 +54,8 @@ export default function AnnouncementsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Announcement>(emptyAnnouncement);
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [saveError, setSaveError] = useState('');
 
   const loadAnnouncements = async () => {
     setAnnouncements(await fetchResource<Announcement>('announcements'));
@@ -63,18 +67,31 @@ export default function AnnouncementsPage() {
 
   const handleSaveAnnouncement = async (event: React.FormEvent) => {
     event.preventDefault();
-    await saveResource<Announcement>(
+    setSaveError('');
+    try {
+    const saved = await saveResource<Announcement>(
       'announcements',
       editingId ? { ...formData, id: editingId } : formData,
     );
+    const announcementId = editingId ?? Number(saved.id);
+    if (attachmentFile && announcementId) {
+      const form = new FormData();
+      form.set('file', attachmentFile);
+      const response = await fetch(`/api/dashboard/announcements/${announcementId}/attachment`, { method: 'POST', body: form });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Unable to upload the PDF.');
+    }
     await loadAnnouncements();
     setFormData({ ...emptyAnnouncement, date: new Date().toISOString().split('T')[0] });
+    setAttachmentFile(null);
     setEditingId(null);
     setIsDialogOpen(false);
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'Unable to save announcement.'); }
   };
 
   const handleEdit = (announcement: Announcement) => {
     setFormData(announcement);
+    setAttachmentFile(null);
     setEditingId(announcement.id ?? null);
     setIsDialogOpen(true);
   };
@@ -86,6 +103,7 @@ export default function AnnouncementsPage() {
 
   const handleReset = () => {
     setFormData({ ...emptyAnnouncement, date: new Date().toISOString().split('T')[0] });
+    setAttachmentFile(null);
     setEditingId(null);
   };
 
@@ -138,6 +156,7 @@ export default function AnnouncementsPage() {
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSaveAnnouncement} className="space-y-4">
+              {saveError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{saveError}</p>}
               <FieldGroup>
                 <Field>
                   <FieldLabel>{t('Title')}</FieldLabel>
@@ -148,6 +167,13 @@ export default function AnnouncementsPage() {
                     required
                     className="bg-background text-foreground"
                   />
+                </Field>
+              </FieldGroup>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel>{t('Attach a PDF (optional)')}</FieldLabel>
+                  <Input type="file" accept="application/pdf,.pdf" onChange={(event) => setAttachmentFile(event.target.files?.[0] ?? null)} className="bg-background text-foreground" />
+                  <p className="text-xs text-muted-foreground">PDF only, up to 4 MB. Visible to users who can read this announcement.</p>
                 </Field>
               </FieldGroup>
               <FieldGroup>
@@ -227,6 +253,7 @@ export default function AnnouncementsPage() {
                   <Badge className={getPriorityColor(announcement.priority)}>{t(announcement.priority)}</Badge>
                 </div>
                 <p className="text-muted-foreground mb-4 leading-relaxed">{announcement.content}</p>
+                {announcement.attachmentUrl && <a href={announcement.attachmentUrl} target="_blank" rel="noreferrer" className="mb-4 inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-primary/5"><Download className="h-4 w-4" />{announcement.attachmentName || t('Download PDF')}</a>}
                 <div className="flex items-center gap-4 flex-wrap">
                   <div className="flex items-center gap-2 text-sm">
                     <Calendar className="w-4 h-4 text-muted-foreground" />

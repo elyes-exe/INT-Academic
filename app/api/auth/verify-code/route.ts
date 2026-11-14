@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { VerificationPurpose, verifyEmailCode } from '@/lib/server-verification-codes';
+import { type VerificationPurpose, verifyEmailCode } from '@/lib/server-verification-codes';
 
 function isValidPurpose(purpose: unknown): purpose is VerificationPurpose {
   return purpose === 'signup' || purpose === 'password-reset';
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Verification details are required.' }, { status: 400 });
     }
 
-    const result = verifyEmailCode({ verificationId, email, code, purpose });
+    const result = await verifyEmailCode({ verificationId, email, code, purpose });
 
     if (!result.success) {
       return NextResponse.json({ message: result.message }, { status: 400 });

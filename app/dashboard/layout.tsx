@@ -16,6 +16,23 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const { t } = useLanguage();
   const [isReady, setIsReady] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const currentSegment = pathname.split('/').filter(Boolean).at(-1) ?? 'dashboard';
+  const routeLabels: Record<string, string> = {
+    dashboard: 'Dashboard',
+    students: 'Students',
+    staff: 'Staff',
+    timetable: 'Timetable',
+    classrooms: 'Classrooms',
+    exams: 'Materials',
+    materials: 'Materials',
+    chat: 'Group chat',
+    internships: 'Stage',
+    announcements: 'Announcements',
+    accounts: 'Accounts',
+    subjects: 'Subjects',
+    settings: 'Settings',
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -34,6 +51,11 @@ export default function DashboardLayout({
       }
 
       if (account.status !== 'verified') {
+        router.replace('/auth/pending');
+        return;
+      }
+
+      if (account.role === 'student' && !account.className) {
         router.replace('/auth/pending');
         return;
       }
@@ -63,14 +85,22 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex h-screen bg-background">
-      <Sidebar />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header />
-        <main className="flex-1 overflow-auto bg-background">
-          {children}
-        </main>
-      </div>
+    <div className="flex h-dvh flex-col bg-background">
+      <Header
+        isMobileNavOpen={isMobileNavOpen}
+        onMenuClick={() => setIsMobileNavOpen((isOpen) => !isOpen)}
+      />
+      <Sidebar isMobileOpen={isMobileNavOpen} onMobileClose={() => setIsMobileNavOpen(false)} />
+      <main className="portal-main min-h-0 flex-1 overflow-auto bg-background">
+        <div className="px-page pt-5">
+          <div className="portal-breadcrumb">
+            <span>INT Academic</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{t(routeLabels[currentSegment] ?? currentSegment)}</span>
+          </div>
+        </div>
+        <div className="portal-content">{children}</div>
+      </main>
     </div>
   );
 }
