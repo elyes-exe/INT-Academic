@@ -13,6 +13,8 @@ data/accounts.json
 data/auth-session-secret
 int_app.sql
 uploads/avatars/
+public/uploads/
+~$*.docx
 tools/composer.phar
 
 # v0 sandbox internal files

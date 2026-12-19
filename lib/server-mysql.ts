@@ -446,7 +446,6 @@ async function initializeMysqlSchema() {
   );
   const seedInitialSubjects = academicSeedMarker.length === 0 && Number(existingSeedRows[0]?.subject_count ?? 0) === 0;
   await seedAcademicYear(initialAcademicYear, seedInitialSubjects);
-  await scopeSubjectsToClasses(initialAcademicYear);
   await getMysqlPool().execute(
     "INSERT IGNORE INTO app_migrations (name) VALUES ('academic_subjects_2026_2027_seed_v1')",
   );
@@ -842,7 +841,6 @@ export async function ensureAcademicYear(academicYear: string) {
       );
     }
   }
-  await scopeSubjectsToClasses(academicYear);
 }
 
 export async function ensureMysqlSchema() {

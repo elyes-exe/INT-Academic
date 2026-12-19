@@ -134,7 +134,8 @@ export async function listClassSubjects(className: string, academicYear = DEFAUL
   const [rows] = await getMysqlPool().execute<RowDataPacket[]>(
     `${subjectSelect}
      WHERE sub.section_id = ? AND sub.academic_year = ?
-       AND sub.study_year = ? AND sub.class_id = ?
+       AND (sub.study_year = 0 OR sub.study_year = ?)
+       AND (sub.class_id IS NULL OR sub.class_id = ?)
        AND sub.status = 'active'
      ORDER BY sub.category, sub.name`,
     [Number(classRow.section_id), academicYear, Number(classRow.study_year), Number(classRow.id)],
@@ -172,7 +173,6 @@ export async function listAcademicSubjects(filters: {
   if (filters.academicYear) await ensureAcademicYear(filters.academicYear);
   const where: string[] = [];
   const values: Array<string | number | null> = [];
-  where.push('sub.class_id IS NOT NULL');
   if (filters.diplomaId) { where.push('d.id = ?'); values.push(filters.diplomaId); }
   if (filters.sectionId) { where.push('s.id = ?'); values.push(filters.sectionId); }
   if (filters.academicYear) { where.push('sub.academic_year = ?'); values.push(filters.academicYear); }
@@ -211,7 +211,6 @@ async function validateSubjectInput(input: SubjectInput) {
       (classIdWasProvided && !classId)) {
     throw new Error('Complete the subject fields with valid values.');
   }
-  if (!classId) throw new Error('Choose a class for this subject.');
   await ensureAcademicYear(academicYear);
   const [sections] = await getMysqlPool().execute<RowDataPacket[]>(
     'SELECT s.id, s.diploma_id, s.status FROM academic_sections s WHERE s.id = ? LIMIT 1', [sectionId],
@@ -335,7 +334,8 @@ export async function validateTimetableSelection(input: {
   const [subjects] = await getMysqlPool().execute<RowDataPacket[]>(
     `SELECT sub.id, sub.name, sub.teacher_id FROM academic_subjects sub
      WHERE sub.id = ? AND sub.section_id = ? AND sub.academic_year = ?
-       AND sub.study_year = ? AND sub.class_id = ? AND sub.status = 'active' LIMIT 1`,
+       AND (sub.study_year = 0 OR sub.study_year = ?)
+       AND (sub.class_id IS NULL OR sub.class_id = ?) AND sub.status = 'active' LIMIT 1`,
     [subjectId, Number(classRow.section_id), academicYear, Number(classRow.study_year), Number(classRow.id)],
   );
   if (!subjects[0]) throw new Error('The selected subject does not belong to this class or is inactive.');
