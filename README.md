@@ -68,6 +68,6 @@ Google sign-in requires a configured web OAuth client ID supplied with `-PINT_GO
 
 See [DEPLOYMENT_FREE.md](./DEPLOYMENT_FREE.md) for Vercel, TiDB Cloud, Blob storage, email and Google configuration. Set environment variables in the hosting provider's settings. The [health endpoint](https://int-academic-portal.vercel.app/api/health) checks the configured database connection.
 
-## Project authors
+## Project author
 
-Yassin Bakir and Mouhib Gmaty.
+Elyes Chaouch.
